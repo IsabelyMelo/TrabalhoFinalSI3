@@ -1,0 +1,4 @@
+numpy
+# pygame-ce é a versão mantida do pygame (mesma API: "import pygame") e tem
+# instaladores para as versões mais novas do Python, ao contrário do pygame original
+pygame-ce

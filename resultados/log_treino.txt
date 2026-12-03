@@ -1,0 +1,48 @@
+Geração   1 | melhor:  859.5 | média:  140.9 | 1 volta:  4/30 | 2 voltas:  4/30 | tempo: 610 quadros
+           -> nova melhor rede salva (modelos\melhor_rede.npz)
+Geração   2 | melhor:  866.5 | média:  224.2 | 1 volta:  7/30 | 2 voltas:  7/30 | tempo: 536 quadros
+           -> nova melhor rede salva (modelos\melhor_rede.npz)
+Geração   3 | melhor:  866.5 | média:  171.5 | 1 volta:  5/30 | 2 voltas:  5/30 | tempo: 536 quadros
+Geração   4 | melhor:  866.5 | média:  228.5 | 1 volta:  7/30 | 2 voltas:  7/30 | tempo: 536 quadros
+Geração   5 | melhor:  868.6 | média:  414.5 | 1 volta: 14/30 | 2 voltas: 14/30 | tempo: 532 quadros
+           -> nova melhor rede salva (modelos\melhor_rede.npz)
+Geração   6 | melhor:  874.7 | média:  398.9 | 1 volta: 13/30 | 2 voltas: 12/30 | tempo: 466 quadros
+           -> nova melhor rede salva (modelos\melhor_rede.npz)
+Geração   7 | melhor:  874.7 | média:  430.9 | 1 volta: 14/30 | 2 voltas: 14/30 | tempo: 466 quadros
+Geração   8 | melhor:  874.8 | média:  454.8 | 1 volta: 15/30 | 2 voltas: 15/30 | tempo: 474 quadros
+           -> nova melhor rede salva (modelos\melhor_rede.npz)
+Geração   9 | melhor:  877.7 | média:  590.3 | 1 volta: 20/30 | 2 voltas: 20/30 | tempo: 448 quadros
+           -> nova melhor rede salva (modelos\melhor_rede.npz)
+Geração  10 | melhor:  878.3 | média:  582.1 | 1 volta: 20/30 | 2 voltas: 19/30 | tempo: 441 quadros
+           -> nova melhor rede salva (modelos\melhor_rede.npz)
+Geração  11 | melhor:  878.3 | média:  595.9 | 1 volta: 20/30 | 2 voltas: 20/30 | tempo: 441 quadros
+Geração  12 | melhor:  878.3 | média:  619.3 | 1 volta: 21/30 | 2 voltas: 21/30 | tempo: 441 quadros
+Geração  13 | melhor:  878.3 | média:  572.8 | 1 volta: 19/30 | 2 voltas: 19/30 | tempo: 430 quadros
+           -> nova melhor rede salva (modelos\melhor_rede.npz)
+Geração  14 | melhor:  880.3 | média:  733.6 | 1 volta: 25/30 | 2 voltas: 25/30 | tempo: 411 quadros
+           -> nova melhor rede salva (modelos\melhor_rede.npz)
+Geração  15 | melhor:  880.6 | média:  707.0 | 1 volta: 24/30 | 2 voltas: 24/30 | tempo: 419 quadros
+           -> nova melhor rede salva (modelos\melhor_rede.npz)
+Geração  16 | melhor:  881.8 | média:  662.8 | 1 volta: 22/30 | 2 voltas: 22/30 | tempo: 408 quadros
+           -> nova melhor rede salva (modelos\melhor_rede.npz)
+Geração  17 | melhor:  881.8 | média:  592.3 | 1 volta: 20/30 | 2 voltas: 20/30 | tempo: 408 quadros
+Geração  18 | melhor:  881.8 | média:  649.5 | 1 volta: 22/30 | 2 voltas: 22/30 | tempo: 408 quadros
+Geração  19 | melhor:  882.2 | média:  621.5 | 1 volta: 21/30 | 2 voltas: 21/30 | tempo: 395 quadros
+           -> nova melhor rede salva (modelos\melhor_rede.npz)
+Geração  20 | melhor:  882.2 | média:  764.3 | 1 volta: 26/30 | 2 voltas: 26/30 | tempo: 395 quadros
+Geração  21 | melhor:  882.5 | média:  680.0 | 1 volta: 23/30 | 2 voltas: 23/30 | tempo: 389 quadros
+           -> nova melhor rede salva (modelos\melhor_rede.npz)
+Geração  22 | melhor:  883.1 | média:  823.8 | 1 volta: 28/30 | 2 voltas: 28/30 | tempo: 392 quadros
+           -> nova melhor rede salva (modelos\melhor_rede.npz)
+Geração  23 | melhor:  883.6 | média:  682.2 | 1 volta: 23/30 | 2 voltas: 23/30 | tempo: 391 quadros
+           -> nova melhor rede salva (modelos\melhor_rede.npz)
+Geração  24 | melhor:  883.6 | média:  624.0 | 1 volta: 21/30 | 2 voltas: 21/30 | tempo: 391 quadros
+Geração  25 | melhor:  883.6 | média:  637.3 | 1 volta: 22/30 | 2 voltas: 21/30 | tempo: 391 quadros
+Geração  26 | melhor:  883.6 | média:  710.2 | 1 volta: 24/30 | 2 voltas: 24/30 | tempo: 391 quadros
+Geração  27 | melhor:  884.4 | média:  738.6 | 1 volta: 25/30 | 2 voltas: 25/30 | tempo: 385 quadros
+           -> nova melhor rede salva (modelos\melhor_rede.npz)
+Geração  28 | melhor:  884.4 | média:  766.8 | 1 volta: 26/30 | 2 voltas: 26/30 | tempo: 385 quadros
+Geração  29 | melhor:  884.4 | média:  767.9 | 1 volta: 26/30 | 2 voltas: 26/30 | tempo: 385 quadros
+Geração  30 | melhor:  884.4 | média:  738.8 | 1 volta: 25/30 | 2 voltas: 25/30 | tempo: 385 quadros
+
+Treino concluído. Melhor recompensa: 884.4
