@@ -1,9 +1,11 @@
 """
 Trabalho Final - Sistemas Inteligentes 3
 
-IA que aprende a dirigir um carro em uma pista usando uma rede neural (MLP)
-cujos pesos são evoluídos por um algoritmo genético. Rede e algoritmo genético
-foram implementados do zero com NumPy, sem bibliotecas prontas de IA.
+IA que aprende a dirigir um carro em uma pista usando NEAT (NeuroEvolution of
+Augmenting Topologies) com a biblioteca neat-python. O NEAT evolui ao mesmo
+tempo os pesos e a estrutura da rede neural: começa com redes pequenas e, ao
+longo das gerações, adiciona neurônios e conexões quando isso ajuda o carro.
+Os parâmetros do NEAT estão em config-feedforward.txt.
 
 Uso:
     python main.py              treina com a tela aberta e depois mostra a melhor rede dirigindo
@@ -15,22 +17,20 @@ import argparse
 import csv
 import math
 import os
+import pickle
 import sys
 
+import neat
 import numpy as np
 
-from algoritmo_genetico import AlgoritmoGenetico
-from rede_neural import RedeNeural
-
 PASTA = os.path.dirname(os.path.abspath(__file__))
-ARQUIVO_MODELO = os.path.join(PASTA, "modelos", "melhor_rede.npz")
+ARQUIVO_CONFIG = os.path.join(PASTA, "config-feedforward.txt")
+ARQUIVO_MODELO = os.path.join(PASTA, "modelos", "melhor_genoma.pkl")
 PASTA_RESULTADOS = os.path.join(PASTA, "resultados")
 
 # --------------------------------------------------------------------------
-# Configurações da IA
+# Configurações da simulação
 # --------------------------------------------------------------------------
-CAMADAS = (5, 8, 2)        # 5 sensores -> 8 neurônios ocultos -> giro e aceleração
-POPULACAO = 30             # carros (redes) por geração
 GIRO_MAXIMO = 10           # graus que o carro pode girar por quadro
 VELOCIDADE_MINIMA = 6      # pixels por quadro
 VELOCIDADE_MAXIMA = 20
@@ -228,14 +228,14 @@ class Car:
 
 
 def dirigir(car, rede):
-    # Esta é a parte principal: a rede neural controla o carro.
+    # Esta é a parte principal: a rede neural criada pelo NEAT controla o carro.
     # Entrada: car.get_data() -> distâncias dos 5 sensores (0 a 10), normalizadas para 0 a 1
-    entradas = np.array(car.get_data()) / 10
-    giro, aceleracao = rede.prever(entradas)
+    entradas = [valor / 10 for valor in car.get_data()]
+    giro, aceleracao = rede.activate(entradas)  # as duas saídas usam tanh: valores entre -1 e 1
 
     # Saídas: car.angle e car.speed, as ações que o carro vai executar
     car.angle += giro * GIRO_MAXIMO
-    car.speed = VELOCIDADE_MINIMA + aceleracao * (VELOCIDADE_MAXIMA - VELOCIDADE_MINIMA)
+    car.speed = VELOCIDADE_MINIMA + (aceleracao + 1) / 2 * (VELOCIDADE_MAXIMA - VELOCIDADE_MINIMA)
 
 
 def tratar_eventos():
@@ -275,26 +275,29 @@ def salvar_trajetoria(car, caminho):
     pygame.image.save(imagem, caminho)
 
 
-def treinar(max_geracoes, com_tela, semente):
-    rng = np.random.default_rng(semente)
-    ga = AlgoritmoGenetico(POPULACAO, rng=rng)
-    # População inicial: redes com pesos aleatórios
-    genomas = [RedeNeural(CAMADAS, rng).get_genoma() for _ in range(POPULACAO)]
-    historico = []
-    melhor_de_todos = -1  # maior recompensa já vista entre os carros que terminaram a prova
+class Treino:
+    # Guarda o estado que precisa sobreviver entre as gerações do NEAT
 
-    gen=0 # Atual geração
-    genmax=max_geracoes # Número de gerações maxima
-    while gen<genmax:
-        gen+=1
+    def __init__(self, populacao, genmax, com_tela):
+        self.populacao = populacao
+        self.gen = 0              # Atual geração
+        self.genmax = genmax      # Número de gerações maxima
+        self.com_tela = com_tela
+        self.historico = []
+        self.melhor_de_todos = -1  # maior recompensa já vista entre os carros que terminaram a prova
 
-        # Uma rede neural e um carro para cada indivíduo da população
+    def avaliar_genomas(self, genomes, config):
+        # O NEAT chama esta função uma vez por geração, com todos os genomas da população.
+        # Ela corresponde ao corpo do "while gen < genmax" do script original.
+        self.gen += 1
+
+        # Uma rede neural e um carro para cada genoma da população
         redes = []
-        for genoma in genomas:
-            rede = RedeNeural(CAMADAS)
-            rede.set_genoma(genoma)
-            redes.append(rede)
-        cars = [Car() for _ in range(POPULACAO)]
+        cars = []
+        for genome_id, genome in genomes:
+            redes.append(neat.nn.FeedForwardNetwork.create(genome, config))
+            cars.append(Car())
+            genome.fitness = 0
 
         quadro = 0
         while True: # Esse while define o tempo da geração.
@@ -317,62 +320,89 @@ def treinar(max_geracoes, com_tela, semente):
             if still_alive == 0 or quadro >= TEMPO_MAXIMO:
                 break
 
-            if com_tela:
+            if self.com_tela:
                 correndo = [c for c in cars if c.is_alive() and not c.terminou()]
                 lider = max(c.melhor_progresso for c in cars)
-                desenhar(correndo, [f"Geração {gen}/{genmax}",
-                                    f"Carros na pista: {still_alive}/{POPULACAO}",
+                desenhar(correndo, [f"Geração {self.gen}/{self.genmax}",
+                                    f"Carros na pista: {still_alive}/{len(cars)}",
                                     f"Líder: {lider / 360:.2f} de {VOLTAS_OBJETIVO} voltas"], fps=0)
 
-        # Fim da geração: avalia os carros pela recompensa
+        # Fim da geração: car.get_reward() vira a aptidão (fitness) de cada genoma,
+        # que o NEAT usa para escolher quem se reproduz na próxima geração
+        for (genome_id, genome), car in zip(genomes, cars):
+            genome.fitness = car.get_reward()
+
         recompensas = np.array([car.get_reward() for car in cars])
         melhor_idx = int(np.argmax(recompensas))
+        melhor_genoma = genomes[melhor_idx][1]
         melhor_car = cars[melhor_idx]
         uma_volta = sum(1 for car in cars if car.voltas >= 1)
         terminaram = sum(1 for car in cars if car.terminou())
-        historico.append((gen, recompensas.max(), recompensas.mean(), uma_volta, terminaram,
-                          melhor_car.tempo_volta, melhor_car.tempo_final))
-        print(f"Geração {gen:3d} | melhor: {recompensas.max():6.1f} | média: {recompensas.mean():6.1f} "
-              f"| 1 volta: {uma_volta:2d}/{POPULACAO} | {VOLTAS_OBJETIVO} voltas: {terminaram:2d}/{POPULACAO}"
+        ocultos, conexoes = melhor_genoma.size()
+        ocultos -= config.genome_config.num_outputs   # size() conta também os neurônios de saída
+        especies = len(self.populacao.species.species)  # o NEAT separa os genomas parecidos em espécies
+        self.historico.append((self.gen, recompensas.max(), recompensas.mean(), uma_volta, terminaram,
+                               melhor_car.tempo_volta, melhor_car.tempo_final, ocultos, conexoes, especies))
+        print(f"Geração {self.gen:3d} | melhor: {recompensas.max():6.1f} | média: {recompensas.mean():6.1f} "
+              f"| 1 volta: {uma_volta:2d}/{len(cars)} | {VOLTAS_OBJETIVO} voltas: {terminaram:2d}/{len(cars)}"
+              f" | espécies: {especies} | rede: {ocultos} ocultos, {conexoes} conexões"
               + (f" | tempo: {melhor_car.tempo_final} quadros" if melhor_car.terminou() else ""))
 
-        # Guarda a melhor rede que já terminou a prova (e a imagem do seu percurso)
-        if melhor_car.terminou() and recompensas[melhor_idx] > melhor_de_todos:
-            melhor_de_todos = recompensas[melhor_idx]
+        # Guarda o melhor genoma que já terminou a prova (e a imagem do seu percurso)
+        if melhor_car.terminou() and recompensas[melhor_idx] > self.melhor_de_todos:
+            self.melhor_de_todos = recompensas[melhor_idx]
             os.makedirs(os.path.dirname(ARQUIVO_MODELO), exist_ok=True)
             os.makedirs(PASTA_RESULTADOS, exist_ok=True)
-            redes[melhor_idx].salvar(ARQUIVO_MODELO)
+            with open(ARQUIVO_MODELO, "wb") as f:
+                pickle.dump(melhor_genoma, f)
             salvar_trajetoria(melhor_car, os.path.join(PASTA_RESULTADOS, "trajetoria_melhor.png"))
-            print(f"           -> nova melhor rede salva ({os.path.relpath(ARQUIVO_MODELO, PASTA)})")
+            print(f"           -> novo melhor genoma salvo ({os.path.relpath(ARQUIVO_MODELO, PASTA)})")
 
-        # Seleção, cruzamento e mutação geram a população da próxima geração
-        genomas = ga.nova_geracao(genomas, recompensas)
+    def salvar_historico(self):
+        os.makedirs(PASTA_RESULTADOS, exist_ok=True)
+        with open(os.path.join(PASTA_RESULTADOS, "historico_treino.csv"), "w", newline="", encoding="utf-8") as f:
+            escritor = csv.writer(f)
+            escritor.writerow(["geracao", "melhor_recompensa", "recompensa_media", "completaram_1_volta",
+                               f"completaram_{VOLTAS_OBJETIVO}_voltas", "tempo_1a_volta_melhor",
+                               "tempo_prova_melhor", "neuronios_ocultos_melhor", "conexoes_melhor", "especies"])
+            for gen, melhor, media, uma_volta, terminaram, tempo_volta, tempo_final, ocultos, conexoes, especies in self.historico:
+                escritor.writerow([gen, f"{melhor:.1f}", f"{media:.1f}", uma_volta, terminaram,
+                                   tempo_volta or "", tempo_final or "", ocultos, conexoes, especies])
 
-    salvar_historico(historico)
-    if melhor_de_todos < 0:
-        print(f"\nNenhum carro completou {VOLTAS_OBJETIVO} voltas em {genmax} gerações.")
+
+def carregar_config():
+    # Lê o arquivo de configuração do NEAT (genoma, reprodução, espécies e estagnação padrão)
+    return neat.Config(neat.DefaultGenome, neat.DefaultReproduction,
+                       neat.DefaultSpeciesSet, neat.DefaultStagnation, ARQUIVO_CONFIG)
+
+
+def treinar(max_geracoes, com_tela, semente):
+    config = carregar_config()
+
+    # População inicial de genomas aleatórios. A semente torna o treino repetível.
+    populacao = neat.Population(config, seed=semente)
+
+    # Roda o NEAT: a cada geração ele chama avaliar_genomas e depois faz a
+    # seleção, o cruzamento, as mutações (de pesos e de estrutura) e a especiação
+    treino = Treino(populacao, max_geracoes, com_tela)
+    populacao.run(treino.avaliar_genomas, max_geracoes)
+
+    treino.salvar_historico()
+    if treino.melhor_de_todos < 0:
+        print(f"\nNenhum carro completou {VOLTAS_OBJETIVO} voltas em {max_geracoes} gerações.")
         return False
-    print(f"\nTreino concluído. Melhor recompensa: {melhor_de_todos:.1f}")
+    print(f"\nTreino concluído. Melhor recompensa: {treino.melhor_de_todos:.1f}")
     return True
 
 
-def salvar_historico(historico):
-    os.makedirs(PASTA_RESULTADOS, exist_ok=True)
-    with open(os.path.join(PASTA_RESULTADOS, "historico_treino.csv"), "w", newline="", encoding="utf-8") as f:
-        escritor = csv.writer(f)
-        escritor.writerow(["geracao", "melhor_recompensa", "recompensa_media", "completaram_1_volta",
-                           f"completaram_{VOLTAS_OBJETIVO}_voltas", "tempo_1a_volta_melhor", "tempo_prova_melhor"])
-        for gen, melhor, media, uma_volta, terminaram, tempo_volta, tempo_final in historico:
-            escritor.writerow([gen, f"{melhor:.1f}", f"{media:.1f}", uma_volta, terminaram,
-                               tempo_volta or "", tempo_final or ""])
-
-
 def demonstrar():
-    # Carrega a melhor rede treinada e a deixa dirigindo sozinha, contando as voltas
+    # Carrega o melhor genoma treinado e deixa a rede dirigindo sozinha, contando as voltas
     if not os.path.exists(ARQUIVO_MODELO):
         print("Nenhuma rede treinada encontrada. Rode primeiro: python main.py")
         return
-    rede = RedeNeural.carregar(ARQUIVO_MODELO)
+    with open(ARQUIVO_MODELO, "rb") as f:
+        genoma = pickle.load(f)
+    rede = neat.nn.FeedForwardNetwork.create(genoma, carregar_config())
     tentativa = 0
     while True:
         tentativa += 1
@@ -391,7 +421,7 @@ def demonstrar():
 # --------------------------------------------------------------------------
 # Início do programa
 # --------------------------------------------------------------------------
-parser = argparse.ArgumentParser(description="IA que aprende a dirigir com rede neural + algoritmo genético")
+parser = argparse.ArgumentParser(description="IA que aprende a dirigir com NEAT (neat-python)")
 parser.add_argument("--demo", action="store_true", help="mostra a melhor rede salva dirigindo")
 parser.add_argument("--sem-tela", action="store_true", help="treina sem desenhar a tela (mais rápido)")
 parser.add_argument("--geracoes", type=int, default=30, help="número de gerações do treino (padrão: 30)")
@@ -426,7 +456,7 @@ generation_font = pygame.font.SysFont("Arial", 30)
 alive_font = pygame.font.SysFont("Arial", 20)
 game_map = pygame.image.load(os.path.join(PASTA, "assets", "map.png")).convert() # A conversão acelera muito o processamento
 # Configurações da tela
-pygame.display.set_caption("Jogo de Corrida com Curvas - IA com Rede Neural + Algoritmo Genético")
+pygame.display.set_caption("Jogo de Corrida com Curvas - IA com NEAT")
 
 if args.demo:
     demonstrar()

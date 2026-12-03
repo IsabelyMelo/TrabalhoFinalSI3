@@ -1,14 +1,14 @@
-# Relatório: IA que dirige um carro com Rede Neural + Algoritmo Genético
+# Relatório: IA que dirige um carro com NEAT
 
 Trabalho Final de Sistemas Inteligentes 3.
 
 **Integrantes:**
 
 - Caio Cezar Dias
-- _(preencher)_
-- _(preencher)_
-- _(preencher)_
-- _(preencher)_
+- Geraldo Luis Rezende Junior
+- Isabely Toledo de Melo
+- Rafael Batista Alves
+- Thaíssa Fernandes Silva
 
 ## 1. Objetivo
 
@@ -17,64 +17,67 @@ até completar uma volta na pista, sem ninguém controlar pelas setas do teclado
 
 ## 2. Abordagem escolhida
 
-Entre as três opções do enunciado, escolhemos a **opção 2: rede neural com
-algoritmo genético (GA)**. Com ela não é preciso coletar exemplos de direção: as
-redes que dirigem melhor sobrevivem e geram as redes da geração seguinte.
+Usamos a **abordagem 3 do enunciado: NEAT (NeuroEvolution of Augmenting
+Topologies)**, com a biblioteca recomendada, **neat-python**.
 
-Para ganhar os pontos extras, **nada foi feito com biblioteca pronta de IA**:
-a rede neural e o algoritmo genético foram escritos do zero com NumPy. O
-`pygame` só desenha o jogo, como no script original.
+Como no algoritmo genético comum, não é preciso fornecer exemplos de direção:
+várias redes dirigem ao mesmo tempo e as que vão mais longe se reproduzem. A
+diferença do NEAT é que ele evolui os **pesos** e também a **estrutura** da rede.
+As redes começam pequenas, só com as entradas ligadas às saídas, e as mutações
+podem criar ou remover neurônios e conexões. Para proteger as inovações, o NEAT
+separa os genomas parecidos em **espécies**, e cada genoma compete principalmente
+com os da sua própria espécie.
 
 ## 3. Organização do código
 
 | Arquivo | Responsabilidade |
 |---|---|
-| `main.py` | jogo (classe `Car` do script original), laço de treino por gerações e modo de demonstração |
-| `rede_neural.py` | classe `RedeNeural`: MLP, conversão para genoma e salvamento |
-| `algoritmo_genetico.py` | classe `AlgoritmoGenetico`: elitismo, torneio, cruzamento e mutação |
+| `main.py` | jogo (classe `Car` do script original), avaliação dos genomas a cada geração e modo de demonstração |
+| `config-feedforward.txt` | parâmetros do NEAT, todos comentados |
 
-A estrutura do `Jogo.py` original foi mantida: a classe `Car`, o laço
-`while gen < genmax` das gerações e o `while True` que define o tempo de cada
-geração. A parte que lia as setas do teclado foi removida, e no lugar dela cada
-carro passou a ser dirigido pela sua própria rede neural (função `dirigir`).
+A estrutura do `Jogo.py` original foi mantida: a classe `Car`, a população de
+carros e o `while True` que define o tempo de cada geração. A parte que lia as
+setas do teclado foi removida, e no lugar dela cada carro é dirigido pela rede
+gerada a partir do seu genoma (função `dirigir`). O laço `while gen < genmax` do
+original foi trocado por `populacao.run(...)`, que chama a nossa função de
+avaliação uma vez por geração.
 
-## 4. A rede neural (`rede_neural.py`)
+## 4. Entradas e saídas da rede
 
-É uma MLP (rede feedforward) com três camadas:
-
-```
-5 entradas (sensores)  ->  8 neurônios ocultos (tanh)  ->  2 saídas
-```
-
-- **Entradas:** os 5 valores de `car.get_data()`, as distâncias dos radares a
+- **Entradas (5):** os valores de `car.get_data()`, as distâncias dos radares a
   -90°, -45°, 0°, 45° e 90°. Cada valor vai de 0 a 10 e é dividido por 10 para
   ficar entre 0 e 1.
 - **Saída 1, giro (tanh, entre -1 e 1):** vira `car.angle += giro * 10`, ou seja,
   até 10 graus por quadro para cada lado.
-- **Saída 2, aceleração (sigmoide, entre 0 e 1):** vira
-  `car.speed = 6 + aceleracao * 14`, uma velocidade entre 6 e 20 pixels por quadro.
+- **Saída 2, aceleração (tanh, entre -1 e 1):** é convertida em
+  `car.speed` entre 6 e 20 pixels por quadro.
 
-A rede tem 5·8 + 8 + 8·2 + 2 = **66 parâmetros** (pesos e vieses). Ela não é
-treinada por retropropagação. Os métodos `get_genoma()` e `set_genoma()`
-transformam todos os parâmetros em um vetor de 66 números (o "DNA" da rede) e
-fazem o caminho inverso, e é esse vetor que o algoritmo genético evolui.
+## 5. Configuração do NEAT (`config-feedforward.txt`)
 
-## 5. O algoritmo genético (`algoritmo_genetico.py`)
+| Parâmetro | Valor | Significado |
+|---|---|---|
+| `pop_size` | 30 | carros (genomas) por geração |
+| `num_inputs` / `num_outputs` | 5 / 2 | sensores / giro e aceleração |
+| `initial_connection` | `full_direct` | a rede inicial liga as 5 entradas direto às 2 saídas (10 conexões) |
+| `activation_default` | `tanh` | função de ativação dos neurônios |
+| `weight_mutate_rate` / `bias_mutate_rate` | 0,8 / 0,7 | chance de mutar pesos e vieses |
+| `conn_add_prob` / `conn_delete_prob` | 0,5 / 0,5 | chance de criar ou remover uma conexão |
+| `node_add_prob` / `node_delete_prob` | 0,2 / 0,2 | chance de criar ou remover um neurônio oculto |
+| `compatibility_threshold` | 1,5 | distância genética máxima para dois genomas serem da mesma espécie |
+| `max_stagnation` | 20 | espécie que não melhora em 20 gerações é eliminada |
+| `elitism` | 2 | os 2 melhores de cada espécie passam intactos |
+| `survival_threshold` | 0,2 | só os 20% melhores de cada espécie se reproduzem |
+| `no_fitness_termination` | `True` | roda todas as gerações pedidas, mesmo depois da primeira volta, para continuar melhorando o tempo |
 
-Cada geração tem **30 carros**, cada um com uma rede diferente. Quando a geração
-termina, a função `nova_geracao` monta a população seguinte assim:
+O `compatibility_threshold` começou em 3,0, mas com esse valor a população
+inteira ficava em **uma única espécie**, e a especiação, que é o diferencial do
+NEAT, não acontecia. Com 1,5, o treino formou de 5 a 8 espécies e a aptidão
+média da população cresceu de forma mais consistente.
 
-1. **Elitismo:** as 3 redes com maior recompensa passam intactas, então a melhor
-   solução nunca se perde.
-2. **Seleção por torneio:** sorteiam-se 3 redes e a melhor delas vira o pai.
-   O mesmo é feito para escolher a mãe.
-3. **Cruzamento uniforme:** cada um dos 66 genes do filho vem do pai ou da mãe,
-   com 50% de chance para cada.
-4. **Mutação gaussiana:** cada gene tem 10% de chance de receber um ruído
-   aleatório (distribuição normal com desvio 0,3), o que permite descobrir
-   comportamentos novos.
+## 6. Recompensa: aptidão (`car.get_reward()`)
 
-## 6. Recompensa (`car.get_reward()`)
+O valor de `car.get_reward()` vira o `genome.fitness`, a aptidão que o NEAT usa
+para escolher quem se reproduz.
 
 O script original tinha o comentário "talvez mudar?" na recompensa, que era a
 distância percorrida. Ela foi mudada porque premiava um carro andando em círculo
@@ -89,29 +92,32 @@ volta completa. Assim:
 - quem completa as 2 voltas da prova ganha um bônus de `(2000 - quadros gastos) / 10`,
   então, entre os carros que terminam, o mais rápido ganha.
 
-## 7. Laço de treino (`treinar` em `main.py`)
+## 7. Laço de treino (`treinar` e `Treino.avaliar_genomas` em `main.py`)
 
-Em cada geração:
+1. `neat.Population(config, seed=...)` cria 30 genomas aleatórios. A semente
+   permite repetir o mesmo treino.
+2. A cada geração o NEAT chama `avaliar_genomas`, que:
+   - cria uma rede com `neat.nn.FeedForwardNetwork.create(genome, config)` e um
+     carro para cada genoma;
+   - a cada quadro, para cada carro ainda na pista, chama `dirigir`: lê os
+     sensores, chama `rede.activate(...)` e define `car.angle` e `car.speed`.
+     Depois `car.update` movimenta o carro e verifica a colisão;
+   - elimina o carro que **bate na borda branca**, que **anda mais de 10° para
+     trás** ou que **fica 60 quadros sem avançar**. O carro também para de
+     correr quando completa as **2 voltas** da prova. Exigir 2 voltas garante que
+     a rede também sabe passar pela linha de chegada e continuar, e não só sair
+     da largada;
+   - termina a geração quando nenhum carro está mais correndo, ou depois de 2000
+     quadros;
+   - grava `genome.fitness = car.get_reward()` em cada genoma;
+   - se o melhor genoma da geração superou o melhor já visto, salva-o em
+     `modelos/melhor_genoma.pkl` e desenha o seu percurso em
+     `resultados/trajetoria_melhor.png`.
+3. O NEAT forma as espécies, seleciona, cruza e muta os genomas (pesos e
+   estrutura) e gera a população seguinte.
 
-1. As redes são criadas a partir dos genomas, e cada uma ganha um carro novo na
-   largada.
-2. A cada quadro, para cada carro ainda na pista, `dirigir` lê os sensores,
-   consulta a rede e define `car.angle` e `car.speed`. Depois `car.update`
-   movimenta o carro e verifica a colisão.
-3. O carro é eliminado se **bater na borda branca**, se **andar mais de 10°
-   para trás** ou se **ficar 60 quadros sem avançar**. Ele também para de correr
-   quando completa as **2 voltas** da prova. Exigir 2 voltas garante que a rede
-   também sabe passar pela linha de chegada e continuar, e não só sair da
-   largada.
-4. A geração termina quando nenhum carro está mais correndo, ou depois de 2000
-   quadros.
-5. As recompensas são calculadas. Se a melhor rede da geração superou a melhor
-   já vista, ela é salva em `modelos/melhor_rede.npz`, e o desenho do seu
-   percurso vai para `resultados/trajetoria_melhor.png`.
-6. O algoritmo genético gera a população seguinte.
-
-No modo `--demo`, a melhor rede salva é carregada e dirige sozinha sem limite de
-voltas, com o contador de voltas aparecendo na tela.
+No modo `--demo`, o melhor genoma salvo é carregado e a rede dirige sozinha sem
+limite de voltas, com o contador de voltas aparecendo na tela.
 
 ### Pequenas correções no script original
 
@@ -128,43 +134,59 @@ Treino com `python main.py --sem-tela --semente 1` (30 gerações, 30 carros).
 O histórico completo está em `resultados/historico_treino.csv` e
 `resultados/log_treino.txt`.
 
-| Geração | Melhor recompensa | Recompensa média | Fizeram 1 volta | Fizeram as 2 voltas | Tempo das 2 voltas (melhor) |
-|---:|---:|---:|---:|---:|---:|
-| 1 | 859,5 | 140,9 | 4/30 | 4/30 | 610 quadros |
-| 2 | 866,5 | 224,2 | 7/30 | 7/30 | 536 quadros |
-| 5 | 868,6 | 414,5 | 14/30 | 14/30 | 532 quadros |
-| 6 | 874,7 | 398,9 | 13/30 | 12/30 | 466 quadros |
-| 9 | 877,7 | 590,3 | 20/30 | 20/30 | 448 quadros |
-| 14 | 880,3 | 733,6 | 25/30 | 25/30 | 411 quadros |
-| 19 | 882,2 | 621,5 | 21/30 | 21/30 | 395 quadros |
-| 22 | 883,1 | 823,8 | 28/30 | 28/30 | 392 quadros |
-| 27 | 884,4 | 738,6 | 25/30 | 25/30 | 385 quadros |
-| 30 | 884,4 | 738,8 | 25/30 | 25/30 | 385 quadros |
+| Geração | Melhor recompensa | Recompensa média | Fizeram 1 volta | Fizeram as 2 voltas | Tempo das 2 voltas (melhor da geração) | Espécies |
+|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 15,4 | 9,7 | 0/30 | 0/30 | – | 1 |
+| 2 | 881,2 | 91,6 | 3/30 | 2/30 | 401 quadros | 2 |
+| 5 | 883,9 | 354,5 | 12/30 | 11/30 | 379 quadros | 3 |
+| 8 | 883,9 | 461,7 | 16/30 | 16/30 | 379 quadros | 6 |
+| 14 | 884,4 | 419,8 | 14/30 | 14/30 | 370 quadros | 7 |
+| 19 | 884,5 | 416,0 | 14/30 | 14/30 | 376 quadros | 7 |
+| 27 | 884,5 | 537,0 | 19/30 | 18/30 | 376 quadros | 6 |
+| 30 | 884,5 | 568,2 | 20/30 | 19/30 | 376 quadros | 5 |
 
-**A volta completa já aconteceu na 1ª geração**: das 30 redes aleatórias, 4
-conseguiram dar as 2 voltas. A pista é um circuito fechado sem cruzamentos, e
-"desviar da parede que está mais perto" já basta para segui-la. A evolução
-aparece nas outras colunas:
+O que os números mostram:
 
-- a **recompensa média** subiu de 140,9 para cerca de 740, porque a população
-  inteira aprendeu a dirigir, e não só alguns carros sortudos;
-- os carros que completam a prova passaram de **4/30 para 25 a 28/30**;
-- o **tempo da melhor rede nas 2 voltas** caiu de 610 para **385 quadros** (37%
-  mais rápido), porque o algoritmo passou a premiar velocidade e trajetórias mais
-  curtas.
+- na 1ª geração, com redes aleatórias, nenhum carro passou de 5% da volta;
+- **a volta completa veio na 2ª geração**, e 2 carros já fizeram as 2 voltas da prova;
+- a **recompensa média** subiu de 9,7 para 568,2, e os carros que completam a
+  prova passaram de 0 para 19 de 30, ou seja, a população inteira aprendeu a dirigir;
+- o **tempo das 2 voltas** caiu de 401 para cerca de 370 a 376 quadros;
+- a população se dividiu em até **8 espécies**, que competiram entre si.
 
-Percurso da melhor rede (2 voltas, em vermelho):
+### A rede final
+
+O melhor genoma, salvo na geração 19, ficou **menor** do que a rede inicial: o
+NEAT não adicionou nenhum neurônio oculto e cortou as conexões do sensor
+frontal (0°), ficando com **8 das 10 conexões iniciais**. Para essa pista, olhar
+para os lados basta, e a evolução da estrutura removeu o que não ajudava.
+
+| Entrada | Peso para o giro | Peso para a aceleração |
+|---|---:|---:|
+| sensor -90° (direita) | 0,05 | 0,57 |
+| sensor -45° (frente-direita) | -2,78 | 2,90 |
+| sensor 0° (frente) | conexão removida | conexão removida |
+| sensor 45° (frente-esquerda) | 1,18 | 0,50 |
+| sensor 90° (esquerda) | 2,52 | -0,26 |
+
+Os pesos fazem sentido: espaço livre à direita gera giro negativo (vira para a
+direita) e espaço livre à esquerda gera giro positivo (vira para a esquerda), ou
+seja, o carro vira para onde há mais pista. Ter pista livre à frente-direita
+também faz o carro acelerar.
+
+Percurso do melhor genoma (2 voltas, em vermelho). O carro aprendeu a andar
+pelo lado de dentro da pista, que é o caminho mais curto:
 
 ![Percurso da melhor rede](resultados/trajetoria_melhor.png)
 
-Para checar se a rede não tinha decorado só as 2 voltas, a melhor rede salva foi
-deixada dirigindo por 5000 quadros: ela completou **26 voltas seguidas sem
-bater**, com a primeira volta em 193 quadros (cerca de 3,2 segundos a 60 FPS).
+Para checar se a rede não tinha decorado só as 2 voltas, o melhor genoma salvo
+foi deixado dirigindo por 5000 quadros: ele completou **26 voltas seguidas sem
+bater**, com a primeira volta em 188 quadros (cerca de 3,1 segundos a 60 FPS).
 
 ## 9. Como executar
 
 ```
-setup.bat                 cria o venv e instala numpy e pygame-ce
+setup.bat                 cria o venv e instala neat-python, numpy e pygame-ce
 executar.bat              treina com a tela aberta e depois mostra a melhor rede
 executar.bat --demo       só mostra a rede já treinada dando voltas
 executar.bat --sem-tela   treina sem desenhar (mais rápido)
@@ -172,9 +194,14 @@ executar.bat --sem-tela   treina sem desenhar (mais rápido)
 
 ## 10. Conclusão
 
-Uma rede pequena, com 66 parâmetros e evoluída só por seleção natural, sem
-nenhum exemplo de direção, aprendeu a completar a volta e depois a fazer isso
-cada vez mais rápido. As decisões mais importantes foram a **recompensa por
-progresso na pista** no lugar da distância bruta, que acabou com o carro andando
-em círculos, e a **eliminação de carros parados ou andando para trás**, que
-deixou cada geração bem mais curta.
+Com o NEAT, a IA aprendeu a completar a volta já na 2ª geração, sem nenhum
+exemplo de direção, e nas gerações seguintes melhorou o tempo e espalhou esse
+comportamento pela população. Um resultado interessante foi a própria estrutura
+da rede evoluir para algo **mais simples** que a inicial, descartando o sensor
+frontal. As decisões que mais pesaram foram:
+
+- a **recompensa por progresso na pista** no lugar da distância bruta, que acabou
+  com os carros andando em círculos;
+- a **eliminação de carros parados ou andando para trás**, que deixou cada
+  geração mais curta;
+- o **ajuste do limiar de compatibilidade**, que fez a especiação acontecer.

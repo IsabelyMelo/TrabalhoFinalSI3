@@ -1,8 +1,9 @@
 # TrabalhoFinalSI3
 
 Trabalho final de Sistemas Inteligentes 3: uma IA que aprende a dirigir um carro
-em uma pista usando **rede neural (MLP) + algoritmo genético**, ambos
-implementados do zero com NumPy (sem DEAP, NEAT-Python ou outras bibliotecas de IA).
+em uma pista usando **NEAT** (NeuroEvolution of Augmenting Topologies) com a
+biblioteca **neat-python**, a abordagem 3 do enunciado. O NEAT evolui os pesos e
+também a estrutura da rede neural.
 
 ![Percurso da melhor rede](resultados/trajetoria_melhor.png)
 
@@ -18,7 +19,7 @@ O `main.py` aceita algumas opções, que também podem ser passadas ao `executar
 | Comando | O que faz |
 |---|---|
 | `executar.bat` | treina com a tela aberta e, no fim, mostra a melhor rede dirigindo |
-| `executar.bat --demo` | só mostra a rede já treinada (`modelos/melhor_rede.npz`) dando voltas |
+| `executar.bat --demo` | só mostra a rede já treinada (`modelos/melhor_genoma.pkl`) dando voltas |
 | `executar.bat --sem-tela` | treina sem desenhar a tela (bem mais rápido) |
 | `executar.bat --geracoes 50` | muda o número de gerações (padrão: 30) |
 | `executar.bat --semente 1` | fixa a semente aleatória para repetir um treino |
@@ -29,12 +30,11 @@ O `main.py` aceita algumas opções, que também podem ser passadas ao `executar
 
 | Arquivo | Conteúdo |
 |---|---|
-| `main.py` | jogo (classe `Car` do script original) e laço de treino e demonstração |
-| `rede_neural.py` | MLP 5 → 8 → 2 em NumPy, com conversão rede ↔ genoma |
-| `algoritmo_genetico.py` | elitismo, seleção por torneio, cruzamento uniforme e mutação gaussiana |
+| `main.py` | jogo (classe `Car` do script original), avaliação dos genomas pelo NEAT e demonstração |
+| `config-feedforward.txt` | parâmetros do NEAT: população, entradas/saídas, mutações, espécies |
 | `assets/` | sprite do carro e mapa da pista |
-| `modelos/melhor_rede.npz` | pesos da melhor rede treinada |
-| `resultados/` | histórico do treino (CSV) e imagem do percurso da melhor rede |
+| `modelos/melhor_genoma.pkl` | melhor genoma treinado |
+| `resultados/` | histórico do treino (CSV e log) e imagem do percurso da melhor rede |
 | `RELATORIO.md` | relatório explicando o script e mostrando o resultado |
 
 O jogo usa `pygame-ce`, a versão mantida do pygame com a mesma API
